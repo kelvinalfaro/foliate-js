@@ -572,8 +572,8 @@ export class FixedLayout extends HTMLElement {
         if (this.#pageTurn && !this.#pageTurn.committing) this.cancelPageTurn()
         switch (name) {
             case 'zoom':
-                this.#zoom = value !== 'fit-width' && value !== 'fit-page'
-                    ? parseFloat(value) : value
+                this.#zoom = value === 'original-size' ? 1
+                    : value === 'fit-width' || value === 'fit-page' ? value : parseFloat(value)
                 this.#render()
                 break
             case 'scale-factor':
@@ -1143,8 +1143,8 @@ export class FixedLayout extends HTMLElement {
         if (this.#scrollHorizontal) page.el.style.insetInlineStart = start
         else page.el.style.top = start
     }
-    // Scale fitting a page to the strip's cross axis.
     #scrollPageScale(page) {
+        if (Number.isFinite(this.#zoom)) return this.#zoom * this.#scaleFactor
         return this.#scrollHorizontal
             ? (this.clientHeight / page.vpHeight) * this.#scaleFactor
             : (this.clientWidth / page.vpWidth) * this.#scaleFactor
@@ -1164,7 +1164,11 @@ export class FixedLayout extends HTMLElement {
             overlap: computeScrollPageOverlap({ gap, devicePixelRatio: window.devicePixelRatio || 1 }),
         })
         const total = `${this.#scrollLayout.total}px`
-        const cross = `${(horizontal ? this.clientHeight : this.clientWidth) * this.#scaleFactor}px`
+        const crossSize = Number.isFinite(this.#zoom)
+            ? this.#scrollPages.reduce((max, page) =>
+                Math.max(max, (horizontal ? page.vpHeight : page.vpWidth) * this.#scrollPageScale(page)), 0)
+            : (horizontal ? this.clientHeight : this.clientWidth) * this.#scaleFactor
+        const cross = `${crossSize}px`
         this.#scrollContainer.style.width = horizontal ? total : cross
         this.#scrollContainer.style.height = horizontal ? cross : total
         for (const page of this.#scrollMounted) this.#placeScrollPage(page)
